@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Optimale Bestellmenge - BWR HBF 11</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:#f7f4ef;color:#1a1a2e;font-family:system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.65;max-width:500px;margin:0 auto;min-height:100vh}
+input[type=number]{-moz-appearance:textfield}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none}
+
+/* Header */
+.hdr{background:#1a1a2e;color:#fff;padding:13px 15px 11px;position:sticky;top:0;z-index:300}
+.hdr-sub{font-family:monospace;font-size:9px;letter-spacing:2px;opacity:.4;margin-bottom:3px}
+.hdr h1{font-size:16px;font-weight:700}
+.hdr-id{font-family:monospace;font-size:10px;color:#f0c040;margin-top:2px}
+.prog-row{display:flex;align-items:center;gap:8px;margin-top:8px}
+.prog-bar{flex:1;height:4px;background:rgba(255,255,255,.15);border-radius:2px;overflow:hidden}
+.prog-fill{height:100%;background:#f0c040;border-radius:2px;transition:width .5s}
+.prog-txt{font-size:10px;font-family:monospace;opacity:.55;white-space:nowrap}
+
+/* Screens */
+.screen{display:none;padding:16px 14px 40px;animation:rise .3s ease}
+.screen.active{display:block}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* Typography */
+.stag{font-family:monospace;font-size:9px;letter-spacing:2px;color:#7a7570;margin-bottom:5px;text-transform:uppercase}
+h2{font-size:19px;font-weight:700;margin-bottom:11px;color:#1a1a2e}
+h3{font-size:14px;font-weight:600;margin-bottom:7px}
+p{font-size:13.5px;line-height:1.68;margin-bottom:9px}
+
+/* Cards */
+.card{background:#fff;border-radius:12px;border:1px solid #ddd8cf;padding:14px;margin-bottom:12px}
+.card.blue{border-left:4px solid #2d3561}
+.card.red{border-left:4px solid #b03030}
+.card.gold{border-left:4px solid #9a6f00;background:#fef8e8}
+.card.green{border-left:4px solid #1a6b3c;background:#e8f5ee}
+.card.dark{background:#1a1a2e;color:#fff;border:none}
+
+/* KPI grid */
+.kgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.kpi{background:#1a1a2e;border-radius:10px;padding:11px 10px;text-align:center}
+.kv{font-size:17px;font-weight:700;font-family:monospace;color:#f0c040}
+.kl{font-size:10px;color:rgba(255,255,255,.6);margin-top:3px;line-height:1.3}
+
+/* Buttons */
+.btn{display:block;width:100%;padding:13px 16px;border:none;border-radius:10px;cursor:pointer;font-family:inherit;font-size:15px;font-weight:600;margin-top:11px;transition:opacity .15s}
+.btn-nav{background:#1a1a2e;color:#fff}
+.btn-check{background:#1a6b3c;color:#fff}
+.btn-out{background:transparent;border:1.5px solid #1a1a2e;color:#1a1a2e}
+.btn-gold{background:#9a6f00;color:#fff;padding:8px 16px;width:auto;display:inline-block;font-size:13px;margin-top:0}
+.btn-red{background:#b03030;color:#fff}
+.btn-sm{font-size:13px;padding:9px 14px}
+
+/* Feedback */
+.fb{display:none;margin-top:10px;padding:10px 12px;border-radius:8px;font-size:13px;line-height:1.55}
+.fb.show{display:block}
+.fb.ok{background:#e8f5ee;border:1px solid #1a6b3c;color:#134e2a}
+.fb.err{background:#fceaea;border:1px solid #b03030;color:#7f1d1d}
+.fb.info{background:#e8f0fb;border:1px solid #93b4e0;color:#2d3561}
+
+/* Choice options */
+.opt{background:#fff;border:1.5px solid #ddd8cf;border-radius:9px;padding:10px 13px;margin-bottom:7px;font-size:13px;cursor:pointer;display:flex;gap:9px;align-items:flex-start;transition:all .15s}
+.opt:hover{border-color:#2d3561}
+.opt.ok{border-color:#1a6b3c;background:#e8f5ee;cursor:default}
+.opt.err{border-color:#b03030;background:#fceaea;cursor:default}
+.opt.sel{border-color:#2d3561;background:#e8f0fb}
+.opt.rev{border-color:#1a6b3c;cursor:default}
+.opt-l{font-family:monospace;font-size:11px;color:#2d3561;min-width:18px;font-weight:600;padding-top:1px;flex-shrink:0}
+
+/* Multi-select */
+.multi-hint{font-size:11px;color:#7a7570;margin-bottom:8px;font-style:italic}
+
+/* Formula builder */
+.fslots{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:8px}
+.fslot{min-width:50px;height:36px;border-radius:8px;padding:0 8px;border:2px dashed #ddd8cf;background:#f5f2ed;display:inline-flex;align-items:center;justify-content:center;font-family:monospace;font-size:13px;font-weight:600;color:#7a7570;cursor:default;transition:all .2s}
+.fslot.filled{border-style:solid;border-color:#2d3561;background:#e8f0fb;color:#1a1a2e;cursor:pointer}
+.fslot.ok{border-color:#1a6b3c;background:#e8f5ee;color:#1a6b3c;cursor:default}
+.fslot.err{border-color:#b03030;background:#fceaea;color:#b03030;cursor:default}
+.fpre{font-family:monospace;font-size:14px;color:#7a7570}
+.fblocks{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.fblock{background:#1a1a2e;color:#fff;border-radius:7px;padding:5px 11px;font-family:monospace;font-size:13px;cursor:pointer;user-select:none;transition:all .15s}
+.fblock:hover{background:#2d3561}
+.fblock.used{background:#ccc;color:#999;cursor:default}
+.fcheck-btn{padding:7px 14px;border:none;border-radius:8px;background:#ccc;color:#fff;font-size:13px;font-weight:600;cursor:default}
+.fcheck-btn.ready{background:#1a6b3c;cursor:pointer}
+
+/* Calc inputs */
+.crow{display:flex;align-items:center;gap:8px;margin-bottom:9px}
+.crow label{font-family:monospace;font-size:12px;min-width:78px;font-weight:500}
+.cinp{width:88px;background:#f5f2ed;border:1.5px solid #ddd8cf;border-radius:7px;font-family:monospace;font-size:13px;text-align:center;padding:6px 4px;outline:none;transition:border-color .2s}
+.cinp:focus{border-color:#2d3561;background:#fff}
+.cinp.ok{border-color:#1a6b3c;background:#e8f5ee}
+.cinp.err{border-color:#b03030;background:#fceaea}
+.unit{font-size:11px;color:#7a7570}
+
+/* Given values mini table */
+.gvals{display:grid;grid-template-columns:1fr 1fr;gap:5px 10px;margin-top:6px}
+.gval-row{display:flex;gap:6px;font-size:12px;align-items:baseline}
+.gval-k{font-family:monospace;font-weight:600;color:#9a6f00;min-width:36px}
+
+/* Chart */
+.chart-wrap{background:#fff;border:1px solid #ddd8cf;border-radius:12px;padding:14px 10px 10px;margin:12px 0}
+.chart-title{font-family:monospace;font-size:9px;text-align:center;color:#7a7570;margin-bottom:10px;letter-spacing:1px}
+canvas{display:block;width:100%}
+.cleg{display:flex;gap:12px;justify-content:center;margin-top:8px;flex-wrap:wrap}
+.ci{display:flex;align-items:center;gap:5px;font-size:11px;color:#7a7570}
+.cd{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+
+/* Select */
+.msel{width:100%;border:1.5px solid #ddd8cf;border-radius:8px;padding:8px 10px;font-size:13px;font-family:inherit;background:#fff;color:#1a1a2e;outline:none;margin-top:5px}
+.msel.ok{border-color:#1a6b3c;background:#e8f5ee}
+.msel.err{border-color:#b03030;background:#fceaea}
+
+/* Result */
+.score-box{background:#1a1a2e;border-radius:14px;padding:24px 16px 20px;text-align:center;margin-bottom:12px}
+.score-id{font-family:monospace;font-size:11px;color:#f0c040;margin-bottom:4px}
+.score-num{font-family:monospace;font-size:58px;font-weight:700;color:#f0c040;line-height:1}
+.score-sub{font-size:12px;color:rgba(255,255,255,.6);margin-top:4px;margin-bottom:14px}
+.badge{display:inline-block;padding:5px 16px;border-radius:20px;font-size:13px;font-weight:700}
+.badge-gold{background:#f0c040;color:#1a1a2e}
+.badge-grn{background:#c8e6c9;color:#1b5e20}
+.badge-ora{background:#ffe0b2;color:#bf360c}
+.reco-item{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #ddd8cf}
+.reco-item:last-child{border-bottom:none}
+.reco-icon{width:32px;height:32px;border-radius:50%;background:#2d3561;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;font-weight:700}
+.result-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #ddd8cf;font-size:13px}
+.result-row:last-child{border-bottom:none}
+.tok{font-family:monospace;font-size:11px;font-weight:600;color:#1a6b3c}
+.terr{font-family:monospace;font-size:11px;font-weight:600;color:#b03030}
+
+/* Teacher */
+.bar-bg{height:6px;background:#ddd8cf;border-radius:3px;overflow:hidden;margin-top:3px}
+.bar-fill{height:100%;border-radius:3px}
+.trow{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #ddd8cf;font-size:13px}
+.trow:last-child{border-bottom:none}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ HEADER (hidden on start) ═══════════════ -->
+<div class="hdr" id="mainHdr" style="display:none">
+  <div class="hdr-sub">HF 2 - LS 18 - BWR - HBF 11</div>
+  <h1>Optimale Bestellmenge</h1>
+  <div class="hdr-id" id="hdrId"></div>
+  <div class="prog-row">
+    <div class="prog-bar"><div class="prog-fill" id="progFill" style="width:0%"></div></div>
+    <div class="prog-txt" id="progTxt">1/7</div>
+  </div>
+</div>
+
+<!-- ═══════════════ START ═══════════════ -->
+<div class="screen active" id="scStart">
+  <div style="background:#1a1a2e;color:#fff;padding:16px 15px 14px;margin:-16px -14px 16px">
+    <div style="font-family:monospace;font-size:9px;opacity:.4;margin-bottom:3px">HF 2 - LS 18 - BWR - HBF 11</div>
+    <h1 style="font-size:20px;font-weight:700;color:#fff">Optimale Bestellmenge</h1>
+  </div>
+  <div class="card blue">
+    <div class="stag">DEINE ANONYME ID</div>
+    <div style="text-align:center;padding:14px 0 8px">
+      <div id="startId" style="font-family:monospace;font-size:56px;font-weight:700;color:#1a1a2e;line-height:1"></div>
+      <div style="font-size:12px;color:#7a7570;margin-top:6px">Merke dir diese Nummer - sie identifiziert dich anonym.</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="stag">8 AUFGABEN IN 7 SCHRITTEN</div>
+    <div style="padding:4px 0;font-size:13px">Bestellkosten erkennen und zuordnen</div>
+    <div style="padding:4px 0;font-size:13px">Formeln eigenstaendig zusammensetzen</div>
+    <div style="padding:4px 0;font-size:13px">Einzelne Kostenwerte berechnen</div>
+    <div style="padding:4px 0;font-size:13px">Diagramm lesen und beschreiben</div>
+    <div style="padding:4px 0;font-size:13px">Praxisgrenzen des Modells verstehen</div>
+  </div>
+  <div class="card gold">
+    <div class="stag">FUER LEHRKRAEFTE</div>
+    <p style="font-size:13px;margin-bottom:10px">Alle Ergebnisse werden anonym gespeichert und sind passwortgeschuetzt abrufbar.</p>
+    <button class="btn btn-gold" onclick="showTeacherLogin()">Lehrkraft-Ansicht oeffnen</button>
+  </div>
+  <button class="btn btn-nav" onclick="startExercise()">Uebung starten</button>
+</div>
+
+<!-- ═══════════════ STEPS 0-6 ═══════════════ -->
+<div class="screen" id="scEx">
+  <div id="stepContent"></div>
+</div>
+
+<!-- ═══════════════ RESULT ═══════════════ -->
+<div class="screen" id="scResult">
+  <div class="stag" id="resTag">AUSWERTUNG</div>
+  <h2>Dein Ergebnis</h2>
+  <div class="score-box">
+    <div class="score-id" id="resId"></div>
+    <div class="score-num" id="resScore"></div>
+    <div class="score-sub">Aufgaben richtig</div>
+    <div class="badge" id="resBadge"></div>
+  </div>
+  <div class="card">
+    <div class="stag">AUFGABEN IM UEBERBLICK</div>
+    <div id="resList"></div>
+  </div>
+  <div class="card">
+    <div style="font-size:15px;font-weight:700;margin-bottom:12px">Persoenliche Empfehlung</div>
+    <div id="recoList"></div>
+  </div>
+  <div class="card gold">
+    <div class="stag">FAZIT</div>
+    <p style="margin:0;font-size:13px">Die optimale Bestellmenge ist eine wichtige Richtgroesse. Bereits die Annaeherung reduziert die Beschaffungskosten spuerbar.</p>
+  </div>
+  <button class="btn btn-out" onclick="restartApp()">Nochmal von vorne</button>
+</div>
+
+<!-- ═══════════════ TEACHER LOGIN ═══════════════ -->
+<div class="screen" id="scTeacherLogin">
+  <div class="card blue">
+    <div class="stag">LEHRKRAFT-ZUGANG</div>
+    <h2>Passwort eingeben</h2>
+    <input type="password" id="pwInput" placeholder="Passwort..." onkeydown="if(event.key==='Enter')checkPw()"
+      style="width:100%;padding:12px 14px;border-radius:9px;border:2px solid #ddd8cf;font-size:15px;outline:none;margin-bottom:8px;font-family:inherit">
+    <div id="pwErr" style="color:#b03030;font-size:13px;margin-bottom:8px;display:none">Falsches Passwort.</div>
+    <button class="btn btn-nav" onclick="checkPw()">Einloggen</button>
+    <button class="btn btn-out" onclick="goBack()">Zurueck</button>
+  </div>
+</div>
+
+<!-- ═══════════════ TEACHER DASHBOARD ═══════════════ -->
+<div class="screen" id="scTeacher">
+  <div class="stag">LEHRKRAFT-UEBERSICHT</div>
+  <h2>Klassenergebnisse</h2>
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:14px" id="teacherStats"></div>
+  <div class="card blue">
+    <div class="stag">AUFGABEN-AUSWERTUNG</div>
+    <div id="teacherBars"></div>
+  </div>
+  <div class="card">
+    <div class="stag">EINZELERGEBNISSE</div>
+    <div id="teacherRows"></div>
+  </div>
+  <button class="btn btn-red" onclick="clearData()" style="margin-top:8px">Alle Ergebnisse loeschen</button>
+  <button class="btn btn-out" onclick="goBack()" style="margin-top:8px">Zurueck</button>
+</div>
+
+<script>
+// ─── Constants ───────────────────────────────────────────────
+const JB=6000,BFK=45,LKS=15,BP=2.0;
+const PW="falke2025";
+const SK="obm_results_v3";
+
+function calcAll(bm){
+  const bh=JB/bm,dlb=bm/2,bk=BFK*bh,lk=dlb*BP*LKS/100;
+  return{bh,dlb,bk,lk,gk:bk+lk};
+}
+function r2(n){return Math.round(n*100)/100;}
+function genId(){return Math.floor(1000+Math.random()*9000).toString();}
+
+// ─── State ───────────────────────────────────────────────────
+let SID=genId(), STEP=0, RES={};
+const TOTAL=7;
+
+// ─── Storage ─────────────────────────────────────────────────
+function loadData(){try{return JSON.parse(localStorage.getItem(SK)||"[]");}catch{return[];}}
+function saveEntry(entry){const d=loadData();d.push(entry);localStorage.setItem(SK,JSON.stringify(d));}
+function clearAllData(){localStorage.removeItem(SK);}
+
+// ─── Navigation ──────────────────────────────────────────────
+function showScreen(id){
+  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function startExercise(){
+  document.getElementById("mainHdr").style.display="block";
+  document.getElementById("hdrId").textContent="#"+SID;
+  showScreen("scEx");
+  renderStep(0);
+}
+
+function restartApp(){
+  SID=genId(); STEP=0; RES={};
+  document.getElementById("startId").textContent="#"+SID;
+  document.getElementById("mainHdr").style.display="none";
+  showScreen("scStart");
+}
+
+function goBack(){
+  document.getElementById("pwInput").value="";
+  document.getElementById("pwErr").style.display="none";
+  showScreen("scStart");
+}
+
+function updateProgress(){
+  const pct=Math.round((STEP/(TOTAL-1))*100);
+  document.getElementById("progFill").style.width=pct+"%";
+  document.getElementById("progTxt").textContent=(STEP+1)+"/"+TOTAL;
+}
+
+function nextStep(){
+  if(STEP<TOTAL-1){STEP++;renderStep(STEP);}
+  else{finishExercise();}
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+function prevStep(){if(STEP>0){STEP--;renderStep(STEP);window.scrollTo({top:0,behavior:"smooth"});}}
+
+function finishExercise(){
+  const keys=["q1","q2","qF","qC","qM","q6","q7","q8"];
+  const score=keys.filter(k=>RES[k]).length;
+  const tasks=keys.map(k=>!!RES[k]);
+  const entry={id:SID,score,tasks,time:new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})};
+  saveEntry(entry);
+  renderResult(score,tasks);
+  document.getElementById("mainHdr").style.display="none";
+  showScreen("scResult");
+}
+
+// ─── Teacher ─────────────────────────────────────────────────
+function showTeacherLogin(){showScreen("scTeacherLogin");}
+
+function checkPw(){
+  const val=document.getElementById("pwInput").value;
+  if(val===PW){renderTeacher();showScreen("scTeacher");}
+  else{document.getElementById("pwErr").style.display="block";}
+}
+
+function clearData(){
+  if(!confirm("Alle Ergebnisse loeschen?"))return;
+  clearAllData();
+  renderTeacher();
+}
+
+function renderTeacher(){
+  const data=loadData();
+  const tLabels=["Bestellkosten","Formel BK","Formeln","Rechnen","Kurven","Schnittpunkt","Abweichung","Fallbeispiel"];
+  const avg=data.length?(data.reduce((a,b)=>a+b.score,0)/data.length).toFixed(1):"0";
+
+  document.getElementById("teacherStats").innerHTML=
+    [["S",data.length,"Schueler"],["P",avg,"Avg Pkt"],["A","8","Aufgaben"]].map(([i,v,l])=>
+      `<div style="background:#1a1a2e;border-radius:10px;padding:12px 8px;text-align:center">
+        <div style="font-size:18px;color:#fff">${i}</div>
+        <div style="font-family:monospace;font-size:20px;font-weight:700;color:#f0c040">${v}</div>
+        <div style="font-size:10px;color:rgba(255,255,255,.6);margin-top:2px">${l}</div>
+      </div>`
+    ).join("");
+
+  document.getElementById("teacherBars").innerHTML=tLabels.map((label,i)=>{
+    const pct=data.length?Math.round(data.filter(r=>r.tasks&&r.tasks[i]).length/data.length*100):0;
+    const co=pct>=75?"#1a6b3c":pct>=50?"#c25a00":"#b03030";
+    return`<div style="margin-bottom:8px">
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px">
+        <span>${label}</span>
+        <span style="font-family:monospace;font-weight:600;color:${co}">${data.length?pct+"%":"--"}</span>
+      </div>
+      <div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${co}"></div></div>
+    </div>`;
+  }).join("");
+
+  document.getElementById("teacherRows").innerHTML=data.length===0
+    ?`<p style="font-size:13px;color:#7a7570">Noch keine Ergebnisse.</p>`
+    :data.map(r=>{
+      const co=r.score>=7?"#1a6b3c":r.score>=5?"#c25a00":"#b03030";
+      return`<div class="trow">
+        <span style="font-family:monospace;font-weight:600;color:#2d3561">#${r.id}</span>
+        <span style="font-size:11px;color:#7a7570">${r.time}</span>
+        <span style="font-family:monospace;font-weight:700;color:${co}">${r.score}/8</span>
+      </div>`;
+    }).join("");
+}
+
+// ─── Result ───────────────────────────────────────────────────
+function renderResult(score,tasks){
+  const keys=["q1","q2","qF","qC","qM","q6","q7","q8"];
+  const labels=["Bestellkosten zuordnen","Formel BK","Formeln herleiten","Werte berechnen","Kurven zuordnen","Schnittpunkt","Abweichungsgruende","Fallbeispiel"];
+  document.getElementById("resTag").textContent="AUSWERTUNG #"+SID;
+  document.getElementById("resId").textContent="Schueler #"+SID;
+  document.getElementById("resScore").textContent=score+"/8";
+  const badge=document.getElementById("resBadge");
+  if(score>=7){badge.textContent="Hervorragend!";badge.className="badge badge-gold";}
+  else if(score>=5){badge.textContent="Gut gemacht";badge.className="badge badge-grn";}
+  else{badge.textContent="Weiter ueben";badge.className="badge badge-ora";}
+  document.getElementById("resList").innerHTML=keys.map((k,i)=>
+    `<div class="result-row"><span>${labels[i]}</span><span class="${RES[k]?"tok":"terr"}">${RES[k]?"OK":"--"}</span></div>`
+  ).join("");
+  const recos=[];
+  if(!RES.q1||!RES.q2)recos.push({i:"B",t:"Bestellkosten verstehen",d:"BfK sind Prozesskosten des Bestellvorgangs - nicht der Einkaufspreis!"});
+  if(!RES.qF)recos.push({i:"F",t:"Formeln herleiten",d:"Lerne: BH=JB/BM, dLB=BM/2, BK=BfK*BH, LK=dLB*BP*LKS/100, GK=BK+LK"});
+  if(!RES.qC)recos.push({i:"R",t:"Rechenweg ueben",d:"Schrittweise: erst BH, dann dLB, dann BK und LK getrennt, zuletzt GK."});
+  if(!RES.qM||!RES.q6)recos.push({i:"D",t:"Diagramm lesen",d:"BK faellt, LK steigt, GK hat Minimum = optimale Bestellmenge am Tiefpunkt."});
+  if(!RES.q7||!RES.q8)recos.push({i:"P",t:"Praxisgrenzen",d:"5 Gruende: Verpackungseinheiten, Mindestmengen, Verderb, Preisschwankungen, Saisonalitaet"});
+  if(!recos.length)recos.push({i:"*",t:"Hervorragend!",d:"Alle Bereiche beherrscht! Zur Vertiefung: Recherchiere, wie Unternehmen mit Saisonartikeln umgehen."});
+  document.getElementById("recoList").innerHTML=recos.map(r=>
+    `<div class="reco-item">
+      <div class="reco-icon">${r.i}</div>
+      <div>
+        <div style="font-size:13px;font-weight:600;color:#2d3561;margin-bottom:3px">${r.t}</div>
+        <div style="font-size:12.5px;color:#333;line-height:1.55">${r.d}</div>
+      </div>
+    </div>`
+  ).join("");
+}
+
+// ─── Step renderer ────────────────────────────────────────────
+function renderStep(n){
+  updateProgress();
+  const c=document.getElementById("stepContent");
+  const fns=[step0,step1,step2,step3,step4,step5,step6];
+  c.innerHTML="";
+  fns[n](c);
+}
+
+function nav(html){
+  return`<button class="btn btn-out" onclick="prevStep()" style="margin-top:8px">Zurueck</button>`;
+}
+
+// ─── Step 0: Situation ────────────────────────────────────────
+function step0(c){
+  c.innerHTML=`
+    <div class="stag">SCHRITT 01/07 - AUSGANGSSITUATION</div>
+    <h2>Anti-Staub Falke GmbH</h2>
+    <div class="card blue"><div class="stag">SITUATION</div>
+      <p>Die <strong>Anti-Staub Falke GmbH</strong> produziert Saugroboter und beschafft Dichtungsringe. Herr Mienbach beauftragt dich, die <strong>optimale Bestellmenge</strong> zu ermitteln.</p>
+    </div>
+    <div class="kgrid">
+      <div class="kpi"><div class="kv">6.000</div><div class="kl">Jahresbedarf JB (Stk.)</div></div>
+      <div class="kpi"><div class="kv">45 EUR</div><div class="kl">Bestellfixe Kosten BfK</div></div>
+      <div class="kpi"><div class="kv">15 %</div><div class="kl">Lagerkostensatz LKS</div></div>
+      <div class="kpi"><div class="kv">2,00 EUR</div><div class="kl">Bezugspreis BP/Stk.</div></div>
+    </div>
+    <div class="card gold"><div class="stag">ZIEL</div>
+      <p style="margin:0;font-size:13px">Finde die Bestellmenge, bei der <strong>GK = BK + LK minimal</strong> ist. Bestell- und Lagerkosten verlaufen <strong>gegenlaeufig</strong>.</p>
+    </div>
+    <button class="btn btn-nav" onclick="nextStep()">Weiter</button>`;
+}
+
+// ─── Step 1: Bestellkosten ────────────────────────────────────
+function step1(c){
+  c.innerHTML=`
+    <div class="stag">SCHRITT 02/07 - BESTELLKOSTEN VERSTEHEN</div>
+    <h2>Was sind Bestellkosten?</h2>
+    <div class="card red"><div class="stag">HAEUFIGER FEHLER</div>
+      <p style="margin-bottom:6px"><strong>Bestellkosten (BfK)</strong> sind NICHT der Kaufpreis! Sie entstehen durch den Bestellvorgang selbst.</p>
+      <p style="margin:0;font-size:13px"><strong>Bezugspreis (BP)</strong> = Preis pro Stueck - das ist kein Bestellkostenposten!</p>
+    </div>
+    <div class="card" id="q1card">
+      <div class="stag">AUFGABE 1/8 - Mehrfachauswahl</div>
+      <p style="font-weight:600;font-size:14px;margin-bottom:6px">Welche Beispiele gehoeren zu den Bestellkosten?</p>
+      <div class="multi-hint">Mehrere Antworten moeglich - tippe alle richtigen an.</div>
+      ${["Bearbeitung der Bedarfsmeldung","Einkaufspreis (Bezugspreis) pro Stueck","Aufwand fuer Angebotseinholung und -vergleich","Kosten fuer Lagerregale und Lagerpflege","Ueberwachung von Wareneingang und Zahlung","Zinsen auf gebundenen Warenwert"].map((t,i)=>
+        `<div class="opt" id="q1o${i}" onclick="toggleMulti1(${i})""><span class="opt-l">${String.fromCharCode(65+i)}</span>${t}</div>`
+      ).join("")}
+      <button class="btn btn-check btn-sm" onclick="checkQ1()">Auswahl pruefen</button>
+      <div class="fb" id="q1fb"></div>
+    </div>
+    <div class="card" id="q2card">
+      <div class="stag">AUFGABE 2/8 - Formel</div>
+      <p style="font-weight:600;font-size:14px;margin-bottom:10px">Wie berechnet man die Bestellkosten (BK) fuer ein Jahr?</p>
+      ${["BK = BfK / JB","BK = JB x BP","BK = BfK x BH (bestellfixe Kosten x Bestellhaeufigkeit)","BK = dLB x LKS / 100"].map((t,i)=>
+        `<div class="opt" id="q2o${i}" onclick="ansQ2(${i})""><span class="opt-l">${String.fromCharCode(65+i)}</span>${t}</div>`
+      ).join("")}
+      <div class="fb" id="q2fb"></div>
+    </div>
+    <div id="s1next" style="display:none"><button class="btn btn-nav" onclick="nextStep()">Weiter</button></div>
+    ${nav()}`;
+}
+
+let q1sel=[];
+function toggleMulti1(i){
+  const el=document.getElementById("q1o"+i);
+  if(el.classList.contains("ok")||el.classList.contains("err"))return;
+  const idx=q1sel.indexOf(i);
+  if(idx===-1){q1sel.push(i);el.classList.add("sel");}
+  else{q1sel.splice(idx,1);el.classList.remove("sel");}
+}
+function checkQ1(){
+  const correct=[0,2,4];
+  const ok=correct.every(i=>q1sel.includes(i))&&q1sel.every(i=>correct.includes(i));
+  [0,1,2,3,4,5].forEach(i=>{
+    const el=document.getElementById("q1o"+i);
+    el.onclick=null;
+    if(correct.includes(i))el.classList.add("ok");
+    else if(q1sel.includes(i))el.classList.add("err");
+    el.classList.remove("sel");
+  });
+  document.querySelector("#q1card .btn-check").style.display="none";
+  const fb=document.getElementById("q1fb");
+  fb.className="fb show "+(ok?"ok":"err");
+  fb.textContent=ok?"Richtig! A, C und E sind Bestellkosten. B ist der Bezugspreis, D und F sind Lagerkosten.":"Nicht ganz. Bestellkosten entstehen durch den Bestellvorgang selbst - nicht durch Einkaufspreis oder Lagerung.";
+  RES.q1=ok;
+  checkS1Done();
+}
+let q2done=false;
+function ansQ2(i){
+  if(q2done)return;q2done=true;
+  const ok=i===2;RES.q2=ok;
+  [0,1,2,3].forEach(j=>{
+    const el=document.getElementById("q2o"+j);
+    el.onclick=null;
+    if(j===2)el.classList.add("ok");
+    else if(j===i&&!ok)el.classList.add("err");
+  });
+  const fb=document.getElementById("q2fb");
+  fb.className="fb show "+(ok?"ok":"err");
+  fb.textContent=ok?"Richtig! BK = BfK x BH. Je oefter bestellt wird, desto mehr Vorgaenge entstehen.":"Richtig waere: BK = BfK x BH. Option D ist die Formel fuer Lagerkosten.";
+  checkS1Done();
+}
+function checkS1Done(){
+  if(RES.q1!==undefined&&RES.q2!==undefined)document.getElementById("s1next").style.display="block";
+}
+
+// ─── Step 2: Formula Builder ──────────────────────────────────
+const FORMULAS=[
+  {label:"BH =",slots:[{ans:"JB"},{pre:"/",ans:"BM"}],blocks:["BP","BM","2","JB","dLB","LKS","BfK"]},
+  {label:"dLB =",slots:[{ans:"BM"},{pre:"/",ans:"2"}],blocks:["BfK","2","JB","BH","BM"]},
+  {label:"BK =",slots:[{ans:"BfK"},{pre:"x",ans:"BH"}],blocks:["LKS","BH","JB","BfK","BP"]},
+  {label:"LK =",slots:[{ans:"dLB"},{pre:"x",ans:"BP"},{pre:"x",ans:"LKS"},{pre:"/",ans:"100"}],blocks:["BfK","LKS","100","JB","BP","BH","dLB"]},
+  {label:"GK =",slots:[{ans:"BK"},{pre:"+",ans:"LK"}],blocks:["JB","LK","BfK","BK"]},
+];
+let fbState=Array(5).fill(null).map(()=>({filled:Array(2).fill(null),used:{}}));
+// re-init with correct slot counts
+function initFbState(){fbState=FORMULAS.map(f=>({filled:Array(f.slots.length).fill(null),used:{},done:false,correct:false}));}
+initFbState();
+
+function step2(c){
+  initFbState();
+  c.innerHTML=`
+    <div class="stag">SCHRITT 03/07 - FORMELN HERLEITEN</div>
+    <h2>Formeln selbst zusammensetzen</h2>
+    <div class="card blue"><div class="stag">AUFGABE 3/8</div>
+      <p style="font-size:13px;margin:0">Tippe auf einen Baustein - er landet im naechsten freien Feld. Tippe auf ein Feld - es wird geleert.</p>
+    </div>
+    <div class="card" id="fcard">
+      ${FORMULAS.map((f,fi)=>`
+        <div id="fdiv${fi}" style="${fi<FORMULAS.length-1?"border-bottom:1px solid #ddd8cf;padding-bottom:14px;margin-bottom:14px":""}">
+          <div style="font-size:13px;font-weight:600;color:#2d3561;margin-bottom:8px">${f.label}</div>
+          <div class="fslots" id="fslots${fi}">
+            ${f.slots.map((s,si)=>`
+              ${s.pre?`<span class="fpre">${s.pre}</span>`:""}
+              <div class="fslot" id="fslot${fi}_${si}" onclick="clearSlot(${fi},${si})">?</div>
+            `).join("")}
+          </div>
+          <div class="fblocks" id="fblocks${fi}">
+            ${f.blocks.map(b=>`<div class="fblock" id="fb_${fi}_${b}" onclick="clickBlock(${fi},'${b}')">${b}</div>`).join("")}
+          </div>
+          <button class="fcheck-btn" id="fchk${fi}" onclick="checkFormula(${fi})">Pruefen</button>
+          <div class="fb" id="ffb${fi}"></div>
+        </div>
+      `).join("")}
+    </div>
+    <div id="s2next" style="display:none"><button class="btn btn-nav" onclick="nextStep()">Weiter</button></div>
+    ${nav()}`;
+}
+
+function clickBlock(fi,val){
+  const st=fbState[fi];
+  if(st.done||st.used[val])return;
+  const si=st.filled.findIndex(f=>f===null);
+  if(si===-1)return;
+  st.filled[si]=val;st.used[val]=true;
+  updateFSlot(fi,si);
+  document.getElementById("fb_"+fi+"_"+val).classList.add("used");
+  updateFCheckBtn(fi);
+}
+
+function clearSlot(fi,si){
+  const st=fbState[fi];
+  if(st.done)return;
+  const val=st.filled[si];
+  if(!val)return;
+  st.filled[si]=null;st.used[val]=false;
+  updateFSlot(fi,si);
+  const bel=document.getElementById("fb_"+fi+"_"+val);
+  if(bel)bel.classList.remove("used");
+  updateFCheckBtn(fi);
+}
+
+function updateFSlot(fi,si){
+  const val=fbState[fi].filled[si];
+  const el=document.getElementById("fslot"+fi+"_"+si);
+  if(val){el.textContent=val;el.classList.add("filled");}
+  else{el.textContent="?";el.classList.remove("filled","ok","err");}
+}
+
+function updateFCheckBtn(fi){
+  const allFilled=fbState[fi].filled.every(v=>v!==null);
+  const btn=document.getElementById("fchk"+fi);
+  if(allFilled)btn.classList.add("ready");else btn.classList.remove("ready");
+}
+
+function checkFormula(fi){
+  const st=fbState[fi];
+  const f=FORMULAS[fi];
+  if(!st.filled.every(v=>v!==null))return;
+  const ok=f.slots.every((s,i)=>st.filled[i]===s.ans);
+  if(ok){
+    st.done=true;st.correct=true;
+    f.slots.forEach((_,si)=>{
+      const el=document.getElementById("fslot"+fi+"_"+si);
+      el.classList.remove("filled");el.classList.add("ok");
+    });
+    document.getElementById("fchk"+fi).style.display="none";
+    const fb=document.getElementById("ffb"+fi);fb.className="fb show ok";fb.textContent="Richtig!";
+    checkAllFormulas();
+  } else {
+    f.slots.forEach((s,si)=>{
+      const el=document.getElementById("fslot"+fi+"_"+si);
+      el.classList.add(st.filled[si]===s.ans?"ok":"err");
+    });
+    const fb=document.getElementById("ffb"+fi);fb.className="fb show err";fb.textContent="Noch nicht ganz - tippe auf ein Feld zum Leeren.";
+    setTimeout(()=>{
+      f.slots.forEach((_,si)=>{
+        const el=document.getElementById("fslot"+fi+"_"+si);
+        el.classList.remove("ok","err");
+      });
+      fb.className="fb";
+    },1500);
+  }
+}
+
+function checkAllFormulas(){
+  const allDone=fbState.every(s=>s.done);
+  if(allDone){
+    RES.qF=fbState.every(s=>s.correct);
+    document.getElementById("s2next").style.display="block";
+  }
+}
+
+// ─── Step 3: Calculate ────────────────────────────────────────
+function step3(c){
+  const v=calcAll(300);
+  c.innerHTML=`
+    <div class="stag">SCHRITT 04/07 - RECHNEN</div>
+    <h2>Einzelwerte berechnen</h2>
+    <div class="card blue"><div class="stag">AUFGABE 4/8</div>
+      <p style="font-size:13px;margin:0">Herr Mienbach ueberlegt, immer <strong>300 Stueck</strong> zu bestellen. Berechne alle Groessen schrittweise.</p>
+    </div>
+    <div class="card gold">
+      <div class="stag">GEGEBENE WERTE (zur Erinnerung)</div>
+      <div class="gvals">
+        <div class="gval-row"><span class="gval-k">JB</span><span>6.000 Stk./Jahr</span></div>
+        <div class="gval-row"><span class="gval-k">BfK</span><span>45,00 EUR/Best.</span></div>
+        <div class="gval-row"><span class="gval-k">LKS</span><span>15 %</span></div>
+        <div class="gval-row"><span class="gval-k">BP</span><span>2,00 EUR/Stk.</span></div>
+        <div class="gval-row"><span class="gval-k">BM</span><span>300 Stk. (gegeben)</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="crow"><label>BH =</label><input class="cinp" type="number" id="c_bh" placeholder="?"><span class="unit">Best./Jahr</span></div>
+      <div class="crow"><label>dLB =</label><input class="cinp" type="number" id="c_dlb" placeholder="?"><span class="unit">Stueck</span></div>
+      <div class="crow"><label>BK =</label><input class="cinp" type="number" id="c_bk" placeholder="?"><span class="unit">EUR</span></div>
+      <div class="crow"><label>LK =</label><input class="cinp" type="number" id="c_lk" placeholder="?"><span class="unit">EUR</span></div>
+      <div class="crow"><label>GK =</label><input class="cinp" type="number" id="c_gk" placeholder="?"><span class="unit">EUR</span></div>
+      <button class="btn btn-check btn-sm" onclick="checkCalc()">Rechnung pruefen</button>
+      <div class="fb" id="calcfb"></div>
+      <button onclick="toggleHint()" style="display:block;margin:8px 0 0;font-size:12px;padding:7px 12px;border:1px solid #ddd8cf;border-radius:7px;background:#fff;color:#7a7570;cursor:pointer;width:100%" id="hintBtn">Formeln anzeigen</button>
+      <div id="hintBox" style="display:none;background:#e8f0fb;border:1px solid #93b4e0;border-radius:8px;padding:10px 13px;font-size:12.5px;font-family:monospace;line-height:1.7;color:#2d3561;margin-top:5px">
+        BH = JB / BM<br>dLB = BM / 2<br>BK = BfK x BH<br>LK = dLB x BP x LKS / 100<br>GK = BK + LK
+      </div>
+    </div>
+    <div id="s3next" style="display:none"><button class="btn btn-nav" onclick="nextStep()">Weiter</button></div>
+    ${nav()}`;
+}
+
+function toggleHint(){
+  const box=document.getElementById("hintBox");
+  const btn=document.getElementById("hintBtn");
+  const vis=box.style.display==="block";
+  box.style.display=vis?"none":"block";
+  btn.textContent=vis?"Formeln anzeigen":"Formeln ausblenden";
+}
+
+function checkCalc(){
+  const bm=300,v=calcAll(bm);
+  const checks=[
+    {id:"c_bh",ans:r2(v.bh),tol:0.1},
+    {id:"c_dlb",ans:Math.round(v.dlb),tol:1},
+    {id:"c_bk",ans:r2(v.bk),tol:0.05},
+    {id:"c_lk",ans:r2(v.lk),tol:0.05},
+    {id:"c_gk",ans:r2(v.gk),tol:0.1},
+  ];
+  let errs=0;
+  checks.forEach(ch=>{
+    const el=document.getElementById(ch.id);
+    const val=parseFloat(el.value);
+    if(isNaN(val)){el.className="cinp";return;}
+    const ok=Math.abs(val-ch.ans)<=ch.tol;
+    el.className="cinp "+(ok?"ok":"err");
+    if(!ok)errs++;
+  });
+  const ok=errs===0;RES.qC=ok;
+  const fb=document.getElementById("calcfb");
+  fb.className="fb show "+(ok?"ok":"err");
+  fb.textContent=ok?"Alle Werte stimmen! BH=20, dLB=150, BK=900 EUR, LK=45 EUR, GK=945 EUR":`${errs} Wert(e) falsch (rot). Tipp: Erst BH, dann dLB, dann BK und LK, zuletzt GK.`;
+  if(ok)document.getElementById("s3next").style.display="block";
+}
+
+// ─── Step 4: Chart + Diagram questions ───────────────────────
+function step4(c){
+  c.innerHTML=`
+    <div class="stag">SCHRITT 05/07 - DIAGRAMM LESEN</div>
+    <h2>Kurvenverlaeufe verstehen</h2>
+    <div class="chart-wrap">
+      <div class="chart-title">KOSTENVERLAEUFE - ANTI-STAUB FALKE GMBH</div>
+      <canvas id="myChart"></canvas>
+      <div class="cleg">
+        <div class="ci"><div class="cd" style="background:#1a1a2e"></div>BK</div>
+        <div class="ci"><div class="cd" style="background:#b03030"></div>LK</div>
+        <div class="ci"><div class="cd" style="background:#c25a00"></div>GK</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="stag">AUFGABE 5/8 - Kurven zuordnen</div>
+      <p style="font-weight:600;font-size:14px;margin-bottom:12px">Welche Aussage beschreibt welche Kurve?</p>
+      ${[{id:"m1",desc:"Steigt die Bestellmenge, sinken diese Kosten stark.",ans:"BK"},
+         {id:"m2",desc:"Steigt die Bestellmenge, steigen diese Kosten gleichmaessig.",ans:"LK"},
+         {id:"m3",desc:"Diese Kurve hat einen Tiefpunkt - dort liegt die optimale Bestellmenge.",ans:"GK"}
+        ].map(item=>`
+        <div style="margin-bottom:12px">
+          <div style="font-size:13px;font-weight:600;color:#2d3561">${item.desc}</div>
+          <select class="msel" id="${item.id}">
+            <option value="">waehlen...</option>
+            <option value="BK">BK (Bestellkosten)</option>
+            <option value="LK">LK (Lagerkosten)</option>
+            <option value="GK">GK (Gesamtkosten)</option>
+          </select>
+        </div>`).join("")}
+      <button class="btn btn-check btn-sm" id="matchBtn" onclick="checkMatch()">Zuordnung pruefen</button>
+      <div class="fb" id="matchfb"></div>
+    </div>
+    <div class="card">
+      <div class="stag">AUFGABE 6/8</div>
+      <p style="font-weight:600;font-size:14px;margin-bottom:10px">Was laesst sich am Schnittpunkt der BK- und LK-Kurve ablesen?</p>
+      ${["Dort ist der Bezugspreis am niedrigsten.","Dort liegt die optimale Bestellmenge - die GK sind minimal.","Dort sind Bestell- und Lagerkosten zusammen am hoechsten.","Dort sollte man den Jahresbedarf komplett bestellen."].map((t,i)=>
+        `<div class="opt" id="q6o${i}" onclick="ansQ6(${i})"><span class="opt-l">${String.fromCharCode(65+i)}</span>${t}</div>`
+      ).join("")}
+      <div class="fb" id="q6fb"></div>
+    </div>
+    <div id="s4next" style="display:none"><button class="btn btn-nav" onclick="nextStep()">Weiter</button></div>
+    ${nav()}`;
+  drawChart();
+}
+
+function drawChart(){
+  const canvas=document.getElementById("myChart");
+  if(!canvas)return;
+  const dpr=window.devicePixelRatio||1;
+  const W=canvas.offsetWidth,H=200;
+  canvas.width=W*dpr;canvas.height=H*dpr;
+  const ctx=canvas.getContext("2d");ctx.scale(dpr,dpr);
+  const bms=[200,400,600,1000,1500,2000,3000,6000];
+  const bks=[],lks=[],gks=[];
+  bms.forEach(bm=>{const v=calcAll(bm);bks.push(r2(v.bk));lks.push(r2(v.lk));gks.push(r2(v.gk));});
+  const pad={t:20,r:14,b:36,l:52};
+  const cw=W-pad.l-pad.r,ch=H-pad.t-pad.b;
+  const maxV=Math.max(...gks)*1.1;
+  const xOf=i=>pad.l+(i/(bms.length-1))*cw;
+  const yOf=v=>pad.t+ch-(v/maxV)*ch;
+  [0,.25,.5,.75,1].forEach(t=>{
+    const y=pad.t+ch*(1-t);
+    ctx.strokeStyle="#e0ddd8";ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(pad.l+cw,y);ctx.stroke();
+    ctx.fillStyle="#888";ctx.font="10px monospace";ctx.textAlign="right";
+    ctx.fillText(Math.round(maxV*t)+"EUR",pad.l-4,y+3);
+  });
+  ctx.fillStyle="#777";ctx.font="9px monospace";ctx.textAlign="center";
+  bms.forEach((bm,i)=>ctx.fillText(bm,xOf(i),H-4));
+  ctx.strokeStyle="#aaa";ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(pad.l,pad.t);ctx.lineTo(pad.l,pad.t+ch);ctx.lineTo(pad.l+cw,pad.t+ch);ctx.stroke();
+  const line=(data,color,dash=[])=>{
+    ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=2.5;ctx.setLineDash(dash);
+    data.forEach((v,i)=>i===0?ctx.moveTo(xOf(i),yOf(v)):ctx.lineTo(xOf(i),yOf(v)));
+    ctx.stroke();ctx.setLineDash([]);
+    data.forEach((v,i)=>{ctx.beginPath();ctx.arc(xOf(i),yOf(v),3,0,2*Math.PI);ctx.fillStyle=color;ctx.fill();});
+  };
+  line(bks,"#1a1a2e");line(lks,"#b03030",[5,3]);line(gks,"#c25a00");
+  const oi=bms.indexOf(600);
+  ctx.strokeStyle="#9a6f00";ctx.lineWidth=1.5;ctx.setLineDash([3,3]);
+  ctx.beginPath();ctx.moveTo(xOf(oi),pad.t);ctx.lineTo(xOf(oi),pad.t+ch);ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle="#9a6f00";ctx.font="bold 9px sans-serif";ctx.textAlign="center";
+  ctx.fillText("opt.",xOf(oi),pad.t+11);
+}
+
+let matchDone=false,q6done=false;
+function checkMatch(){
+  const ans={m1:"BK",m2:"LK",m3:"GK"};
+  let ok=true;
+  ["m1","m2","m3"].forEach(id=>{
+    const sel=document.getElementById(id);
+    const correct=sel.value===ans[id];
+    sel.className="msel "+(correct?"ok":"err");
+    sel.disabled=true;
+    if(!correct)ok=false;
+  });
+  matchDone=true;RES.qM=ok;
+  document.getElementById("matchBtn").style.display="none";
+  const fb=document.getElementById("matchfb");
+  fb.className="fb show "+(ok?"ok":"err");
+  fb.textContent=ok?"Richtig! BK faellt (seltener bestellen), LK steigt (mehr lagern), GK hat Tiefpunkt = Optimum.":"BK faellt mit steigender BM, LK steigt, GK hat ein Minimum.";
+  checkS4Done();
+}
+function ansQ6(i){
+  if(q6done)return;q6done=true;const ok=i===1;RES.q6=ok;
+  [0,1,2,3].forEach(j=>{
+    const el=document.getElementById("q6o"+j);
+    el.onclick=null;
+    if(j===1)el.classList.add("ok");
+    else if(j===i&&!ok)el.classList.add("err");
+  });
+  const fb=document.getElementById("q6fb");
+  fb.className="fb show "+(ok?"ok":"err");
+  fb.textContent=ok?"Richtig! Am Schnittpunkt BK = LK liegt das GK-Minimum - die optimale Bestellmenge.":"Am Schnittpunkt von BK und LK ist das GK minimal - dort liegt die optimale Bestellmenge.";
+  checkS4Done();
+}
+function checkS4Done(){
+  if(matchDone&&q6done)document.getElementById("s4next").style.display="block";
+}
+
+// ─── Step 5: Praxis ───────────────────────────────────────────
+function step5(c){
+  const items7=["Lieferant liefert nur in festen Verpackungseinheiten (z. B. 500er-Kartons)","Es gilt eine Mindestbestellmenge von 1.000 Stueck","Die BfK sind bekannt und konstant","Die Ware ist verderblich (begrenzte Lagerfaehigkeit)","Ein Preisanstieg wird erwartet - jetzt guenstig einkaufen","Saisonale Schwankungen veraendern den tatsaechlichen Bedarf","Lagerraum ist unbegrenzt vorhanden"];
+  c.innerHTML=`
+    <div class="stag">SCHRITT 06/07 - PRAXISGRENZEN</div>
+    <h2>Wann weicht man ab?</h2>
+    <div class="card">
+      <div class="stag">AUFGABE 7/8 - Mehrfachauswahl</div>
+      <p style="font-weight:600;font-size:14px;margin-bottom:6px">Welche Situationen fuehren zu Abweichungen von der optimalen Bestellmenge?</p>
+      <div class="multi-hint">Mehrere Antworten richtig</div>
+      ${items7.map((t,i)=>`<div class="opt" id="q7o${i}" onclick="toggleMulti7(${i})"><span class="opt-l">${String.fromCharCode(65+i)}</span>${t}</div>`).join("")}
+      <button class="btn btn-check btn-sm" onclick="checkQ7()">Auswahl pruefen</button>
+      <div class="fb" id="q7fb"></div>
+    </div>
+    <div class="card">
+      <div class="stag">AUFGABE 8/8 - Fallbeispiel</div>
+      <p style="font-weight:600;font-size:14px;margin-bottom:8px">Die Anti-Staub Falke GmbH ermittelt eine optimale Bestellmenge von 550 Stueck. Der Lieferant liefert jedoch nur in Kartons a 200 Stueck. Welche Menge ist sinnvoll?</p>
+      ${["550 Stueck - die Formel muss immer eingehalten werden","600 Stueck (3 x 200) - naechstmoegliche Menge, nahe am Optimum","200 Stueck - immer die kleinste Einheit bestellen","6.000 Stueck - Jahresbedarf auf einmal"].map((t,i)=>
+        `<div class="opt" id="q8o${i}" onclick="ansQ8(${i})"><span class="opt-l">${String.fromCharCode(65+i)}</span>${t}</div>`
+      ).join("")}
+      <div class="fb" id="q8fb"></div>
+    </div>
+    <div id="s5next" style="display:none"><button class="btn btn-nav" onclick="nextStep()">Weiter</button></div>
+    ${nav()}`;
+}
+
+let q7sel=[];
+function toggleMulti7(i){
+  const el=document.getElementById("q7o"+i);
+  if(el.classList.contains("ok")||el.classList.contains("err"))return;
+  const idx=q7sel.indexOf(i);
+  if(idx===-1){q7sel.push(i);el.classList.add("sel");}
+  else{q7sel.splice(idx,1);el.classList.remove("sel");}
+}
+function checkQ7(){
+  const correct=[0,1,3,4,5];
+  const ok=correct.every(i=>q7sel.includes(i))&&q7sel.every(i=>correct.includes(i));
+  [0,1,2,3,4,5,6].forEach(i=>{
+    const el=document.getElementById("q7o"+i);
+    el.onclick=null;el.classList.remove("sel");
+    if(correct.includes(i))el.classList.add("ok");
+    else if(q7sel.includes(i))el.classList.add("err");
+  });
+  document.querySelector("#q7o0").closest(".card").querySelector(".btn-check").style.display="none";
+  const fb=document.getElementById("q7fb");
+  fb.className="fb show "+(ok?"ok":"err");
+  fb.textContent=ok?"Sehr gut! Die 5 Praxisgruende: Verpackungseinheiten, Mindestmengen, Verderb, Preisschwankungen, Saisonalitaet.":"C (konstante BfK) ist eine Modellpraemisse. G (unbegrenzter Lagerraum) ebenfalls - kein Abweichungsgrund.";
+  RES.q7=ok;checkS5Done();
+}
+let q8done=false;
+function ansQ8(i){
+  if(q8done)return;q8done=true;const ok=i===1;RES.q8=ok;
+  [0,1,2,3].forEach(j=>{
+    const el=document.getElementById("q8o"+j);
+    el.onclick=null;
+    if(j===1)el.classList.add("ok");
+    else if(j===i&&!ok)el.classList.add("err");
+  });
+  const fb=document.getElementById("q8fb");
+  fb.className="fb show "+(ok?"ok":"err");
+  fb.textContent=ok?"Richtig! 3 x 200 = 600 Stueck - naechstmoegliche Menge, nahe am Optimum.":"Da der Lieferant nur 200er-Einheiten liefert, ist 600 (3x200) die sinnvollste Loesung.";
+  checkS5Done();
+}
+function checkS5Done(){
+  if(RES.q7!==undefined&&RES.q8!==undefined)document.getElementById("s5next").style.display="block";
+}
+
+// ─── Step 6: Fazit ────────────────────────────────────────────
+function step6(c){
+  c.innerHTML=`
+    <div class="stag">SCHRITT 07/07 - FAZIT</div>
+    <h2>Fast geschafft!</h2>
+    <div class="card gold"><div class="stag">FAZIT</div>
+      <p style="font-size:13px">Obwohl die optimale Bestellmenge in der Praxis nicht immer umgesetzt werden kann, ist sie dennoch eine <strong>wichtige Richtgroesse</strong> fuer beschaffungspolitische Entscheidungen.</p>
+      <p style="font-size:13px;margin:0">Bereits die Annaeherung bewirkt, dass die <strong>Kosten im Beschaffungsbereich so gering wie moeglich</strong> gehalten werden.</p>
+    </div>
+    <button class="btn btn-check" onclick="nextStep()">Zur persoenlichen Auswertung</button>
+    ${nav()}`;
+}
+
+// ─── Init ─────────────────────────────────────────────────────
+document.getElementById("startId").textContent="#"+SID;
+
+// Reset step-local state on each render
+const _origRenderStep=renderStep;
+window.renderStep=function(n){
+  // reset step-local vars
+  q1sel=[];q2done=false;matchDone=false;q6done=false;q7sel=[];q8done=false;
+  _origRenderStep(n);
+};
+</script>
+</body>
+</html>
